@@ -4,6 +4,12 @@
 
 ### Packaging and documentation
 
+- Added `build/build-deb.sh` with version detection, root-owned archive
+  contents, configurable output directory and cleanup on build failure.
+
+- Consolidated package sources, RPM metadata, the build script and ignored
+  local build output under `build/`; updated documentation paths.
+
 - Simplified the main README to installation and usage; moved packaging and
   maintenance documentation into `docs/`, also included in future RPM builds.
 

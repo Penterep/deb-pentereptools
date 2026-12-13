@@ -1,4 +1,4 @@
-# Rendered by scripts/build-rpm.sh; version comes from DEBIAN/control.
+# Rendered by build/build-rpm.sh; version comes from build/package-root/DEBIAN/control.
 Name:           penterep-tools
 Version:        @VERSION@
 Release:        @RELEASE@

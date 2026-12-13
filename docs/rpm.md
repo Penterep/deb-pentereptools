@@ -1,6 +1,6 @@
 # RPM packaging
 
-The RPM packages the same `package-root/usr` and `package-root/etc` files as the
+The RPM packages the same `build/package-root/usr` and `build/package-root/etc` files as the
 DEB. It creates the same shared environment, installs `ptmanager`, and uses the
 same registration helper. This is a vendor bootstrap package: Python applications
 are fetched during installation, not bundled as distribution Python packages.
@@ -12,11 +12,11 @@ machine. The build itself uses local sources and does not download Python tools.
 From the repository root:
 
 ```bash
-./scripts/build-rpm.sh
+./build/build-rpm.sh
 ```
 
-The script reads the version from `package-root/DEBIAN/control`. For version 0.3,
-it produces these unsigned artifacts in `dist/`:
+The script reads the version from `build/package-root/DEBIAN/control`. For version 0.3,
+it produces these unsigned artifacts in `build/output/`:
 
 - `penterep-tools-0.3-1.noarch.rpm`
 - `penterep-tools-0.3-1.src.rpm`
@@ -25,25 +25,25 @@ An optional argument selects another output directory. Set `RPM_RELEASE` to a
 higher positive integer for RPM-only revisions of the same upstream version:
 
 ```bash
-RPM_RELEASE=2 ./scripts/build-rpm.sh ./dist/upgrade
+RPM_RELEASE=2 ./build/build-rpm.sh ./build/output/upgrade
 ```
 
 The source RPM contains a rendered spec and all source inputs; rebuilding it
 does not require this repository or the build script. Neither command rebuilds
-the DEB or modifies its source files. Build output under `dist/` is ignored by git.
+the DEB or modifies its source files. Build output under `build/output/` is ignored by git.
 
 ## Publish through git
 
 Ready-to-install DEB and RPM artifacts live directly in `packages/`. Source
 RPMs live in [`packages/source/`](../packages/source/); both locations are tracked
 in git. The initial artifacts are already in place. For a subsequent build,
-verify the artifacts in `dist/`, then copy the matching binary and source RPM
+verify the artifacts in `build/output/`, then copy the matching binary and source RPM
 into their respective directories:
 
 ```bash
 mkdir -p packages/source
-cp dist/penterep-tools-0.3-1.noarch.rpm packages/penterep-tools-0.3.rpm
-cp dist/penterep-tools-0.3-1.src.rpm packages/source/penterep-tools-0.3.src.rpm
+cp build/output/penterep-tools-0.3-1.noarch.rpm packages/penterep-tools-0.3.rpm
+cp build/output/penterep-tools-0.3-1.src.rpm packages/source/penterep-tools-0.3.src.rpm
 ```
 
 Local build filenames retain RPM's version, release and architecture fields.
@@ -104,9 +104,9 @@ The build prepares RPM scriptlets from the existing sources:
 
 | RPM stage | Implementation | Result |
 | --- | --- | --- |
-| `%post` | `package-root/DEBIAN/postinst` embedded in the RPM | Create/reuse the environment, install/upgrade `ptmanager`, register tools. |
-| `%postun`, remaining package count greater than zero | `rpm/postun-prefix.sh` | Return without deleting state during an upgrade/reinstall. |
-| `%postun`, remaining package count zero | Prefix followed by embedded `package-root/DEBIAN/postrm` with action `remove` | Remove managed launchers, desktop entries and application state. |
+| `%post` | `build/package-root/DEBIAN/postinst` embedded in the RPM | Create/reuse the environment, install/upgrade `ptmanager`, register tools. |
+| `%postun`, remaining package count greater than zero | `build/rpm/postun-prefix.sh` | Return without deleting state during an upgrade/reinstall. |
+| `%postun`, remaining package count zero | Prefix followed by embedded `build/package-root/DEBIAN/postrm` with action `remove` | Remove managed launchers, desktop entries and application state. |
 
 Scriptlets are embedded because `%postun` runs after package-owned files are
 removed. Do not replace it with a call to a helper that has just been deleted.
@@ -131,10 +131,10 @@ sudo rpm -Uvh --replacepkgs ./packages/penterep-tools-0.3.rpm
 Inspect the package and embedded scriptlets before a release:
 
 ```bash
-rpm -qpi dist/penterep-tools-0.3-1.noarch.rpm
-rpm -qpl dist/penterep-tools-0.3-1.noarch.rpm
-rpm -qpR dist/penterep-tools-0.3-1.noarch.rpm
-rpm -qp --scripts dist/penterep-tools-0.3-1.noarch.rpm
+rpm -qpi build/output/penterep-tools-0.3-1.noarch.rpm
+rpm -qpl build/output/penterep-tools-0.3-1.noarch.rpm
+rpm -qpR build/output/penterep-tools-0.3-1.noarch.rpm
+rpm -qp --scripts build/output/penterep-tools-0.3-1.noarch.rpm
 ```
 
 `tests/rpm-smoke.sh` installs real artifacts, upgrades to a higher release,
@@ -149,8 +149,8 @@ network access. For example, from the repository root:
 ```bash
 podman run --rm -v "$PWD:/src:ro,Z" docker.io/library/fedora:43 \
     /bin/bash /src/tests/rpm-smoke.sh \
-    /src/dist/penterep-tools-0.3-1.noarch.rpm \
-    /src/dist/upgrade/penterep-tools-0.3-2.noarch.rpm
+    /src/build/output/penterep-tools-0.3-1.noarch.rpm \
+    /src/build/output/upgrade/penterep-tools-0.3-2.noarch.rpm
 ```
 
 The same test accepts `docker.io/library/rockylinux:9` and

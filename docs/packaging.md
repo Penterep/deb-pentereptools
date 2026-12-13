@@ -53,7 +53,21 @@ remain in package metadata; they are omitted from the download filenames.
 
 ## Source layout
 
-`package-root` mirrors the installed filesystem. Its `DEBIAN` directory contains
+All build inputs and local build output live under `build/`:
+
+```text
+build/
+├── build-deb.sh
+├── build-rpm.sh
+├── package-root/
+├── rpm/
+└── output/          # ignored by git
+```
+
+`scripts/install.sh` remains the public installer; `packages/` contains the
+artifacts published for installation.
+
+`build/package-root` mirrors the installed filesystem. Its `DEBIAN` directory contains
 package metadata and scripts run by `dpkg`; it is not installed as `/DEBIAN`.
 
 | Source | Responsibility |
@@ -61,22 +75,23 @@ package metadata and scripts run by `dpkg`; it is not installed as `/DEBIAN`.
 | [docs/](../docs/) | Packaging, build and maintenance documentation. |
 | [packages/](../packages/) | Ready-to-install DEB and RPM artifacts tracked in git. |
 | [packages/source/](../packages/source/) | Source RPMs for rebuilding the corresponding binary packages. |
-| `dist/` | Local RPM build output and validation logs; ignored by git. |
-| [scripts/build-rpm.sh](../scripts/build-rpm.sh) | Build a noarch RPM and source RPM from the shared source tree. |
-| [rpm/penterep-tools.spec.in](../rpm/penterep-tools.spec.in) | RPM metadata, dependencies, file ownership and lifecycle scriptlets. |
-| [rpm/postun-prefix.sh](../rpm/postun-prefix.sh) | Translate final RPM removal into the shared cleanup action; skip cleanup during upgrades. |
+| `build/output/` | Local DEB/RPM build output and validation logs; ignored by git. |
+| [build/build-deb.sh](../build/build-deb.sh) | Build a DEB from the shared source tree with root ownership. |
+| [build/build-rpm.sh](../build/build-rpm.sh) | Build a noarch RPM and source RPM from the shared source tree. |
+| [build/rpm/penterep-tools.spec.in](../build/rpm/penterep-tools.spec.in) | RPM metadata, dependencies, file ownership and lifecycle scriptlets. |
+| [build/rpm/postun-prefix.sh](../build/rpm/postun-prefix.sh) | Translate final RPM removal into the shared cleanup action; skip cleanup during upgrades. |
 | [tests/rpm-smoke.sh](../tests/rpm-smoke.sh) | Exercise RPM installation, upgrade, reinstall and removal in disposable containers. |
 | [scripts/install.sh](../scripts/install.sh) | Detect the distribution and install the published DEB or RPM with its native package manager. |
 | [tests/test_install.py](../tests/test_install.py) | Check installer routing and failure handling with isolated command stubs. |
-| [DEBIAN/control](../package-root/DEBIAN/control) | Package name, version and Debian dependencies. |
-| [DEBIAN/preinst](../package-root/DEBIAN/preinst) | Protect the old environment before an upgrade from 0.2. |
-| [DEBIAN/postinst](../package-root/DEBIAN/postinst) | Restore legacy state, create/reuse the environment, install `ptmanager`, register tools. |
-| [DEBIAN/prerm](../package-root/DEBIAN/prerm) | Display removal progress; leave cleanup to `postrm`. |
-| [DEBIAN/postrm](../package-root/DEBIAN/postrm) | Handle upgrade recovery and remove generated files and application state on uninstall. |
-| [usr/lib/penterep-tools/ptvenv](../package-root/usr/lib/penterep-tools/ptvenv) | Create a missing virtual environment with pip. |
-| [usr/lib/penterep-tools/register-tools](../package-root/usr/lib/penterep-tools/register-tools) | Add/remove command launchers, desktop entries and registration records. |
-| [usr/lib/penterep-tools/exec-tool](../package-root/usr/lib/penterep-tools/exec-tool) | Run a tool from the desktop menu, then keep an interactive shell open. |
-| [usr/bin/penterep-tools](../package-root/usr/bin/penterep-tools) | Open the administration shell. |
+| [DEBIAN/control](../build/package-root/DEBIAN/control) | Package name, version and Debian dependencies. |
+| [DEBIAN/preinst](../build/package-root/DEBIAN/preinst) | Protect the old environment before an upgrade from 0.2. |
+| [DEBIAN/postinst](../build/package-root/DEBIAN/postinst) | Restore legacy state, create/reuse the environment, install `ptmanager`, register tools. |
+| [DEBIAN/prerm](../build/package-root/DEBIAN/prerm) | Display removal progress; leave cleanup to `postrm`. |
+| [DEBIAN/postrm](../build/package-root/DEBIAN/postrm) | Handle upgrade recovery and remove generated files and application state on uninstall. |
+| [usr/lib/penterep-tools/ptvenv](../build/package-root/usr/lib/penterep-tools/ptvenv) | Create a missing virtual environment with pip. |
+| [usr/lib/penterep-tools/register-tools](../build/package-root/usr/lib/penterep-tools/register-tools) | Add/remove command launchers, desktop entries and registration records. |
+| [usr/lib/penterep-tools/exec-tool](../build/package-root/usr/lib/penterep-tools/exec-tool) | Run a tool from the desktop menu, then keep an interactive shell open. |
+| [usr/bin/penterep-tools](../build/package-root/usr/bin/penterep-tools) | Open the administration shell. |
 | `etc/xdg/menus/`, `usr/share/desktop-directories/`, `usr/share/icons/` | Static desktop menu definition, directory entry and icon. |
 
 `ptmanager` itself is distributed separately through pip. This repository owns
@@ -140,7 +155,7 @@ preserve installed tools. It spans `preinst`, `postinst`, `postrm` and
 `register-tools`; review those parts together when retiring compatibility.
 
 ```bash
-grep -RIn 'LEGACY_0_2_MIGRATION' package-root
+grep -RIn 'LEGACY_0_2_MIGRATION' build/package-root
 ```
 
 ## Removal and user configuration
@@ -157,27 +172,44 @@ uninstall hook can delete `.penterep/<tool>` in the executing account's home.
 
 ## DEB build and release
 
-Run these steps from the repository root:
+Install `dpkg` (providing `dpkg-deb`) on the build machine. Building does not
+require sudo or network access. The script reads the version from
+`build/package-root/DEBIAN/control` and writes `penterep-tools-<version>.deb`
+into `build/output/`, which is ignored by git. An optional argument selects
+another output directory:
 
-1. Update `Version` in `package-root/DEBIAN/control` for a new release.
+```bash
+./build/build-deb.sh
+./build/build-deb.sh /tmp/penterep-deb-output
+```
+
+Run these release steps from the repository root:
+
+1. Update `Version` in `build/package-root/DEBIAN/control` for a new release.
 2. Record the release changes under that version in `CHANGELOG.md`.
 3. Build with root ownership, preserving executable permissions on the scripts:
 
 ```bash
-version=$(sed -n 's/^Version: //p' package-root/DEBIAN/control)
-mkdir -p packages
-dpkg-deb --build --root-owner-group package-root "packages/penterep-tools-${version}.deb"
-dpkg-deb --info "packages/penterep-tools-${version}.deb"
-dpkg-deb --contents "packages/penterep-tools-${version}.deb"
+version=$(sed -n 's/^Version: //p' build/package-root/DEBIAN/control)
+./build/build-deb.sh
+dpkg-deb --info "build/output/penterep-tools-${version}.deb"
+dpkg-deb --contents "build/output/penterep-tools-${version}.deb"
 ```
 
 4. Verify the resulting archive in a disposable Debian/Ubuntu VM using the
    scenarios below.
-5. Update `DEB_URL` in `scripts/install.sh` to the new path under `packages/`.
+5. Copy the verified archive into `packages/`:
+
+```bash
+mkdir -p packages
+cp "build/output/penterep-tools-${version}.deb" packages/
+```
+
+6. Update `DEB_URL` in `scripts/install.sh` to the new path under `packages/`.
    Commit the archive and installer update together, then push them to `main`
    so the raw GitHub URL resolves to the corresponding archive.
 
-Editing `package-root` does not update the existing `.deb` files. The bootstrap
+Editing `build/package-root` does not update the existing `.deb` files. The bootstrap
 installer uses the published archive, not the source tree. No version bump or
 archive rebuild is implied by editing the changelog. The DEB 0.3 in
 `packages/` is the existing archive, moved without rebuilding; it does not
@@ -202,7 +234,7 @@ have already passed for the current working tree.
 Install the archive built above:
 
 ```bash
-sudo apt-get install "./packages/penterep-tools-${version}.deb"
+sudo apt-get install "./build/output/penterep-tools-${version}.deb"
 ```
 
 Use `--reinstall` for the reinstall check. For dependency verification inside

@@ -12,7 +12,7 @@ command -v rpmbuild >/dev/null 2>&1 || {
 }
 
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-VERSION=$(sed -n 's/^Version: //p' "$PROJECT_DIR/package-root/DEBIAN/control")
+VERSION=$(sed -n 's/^Version: //p' "$PROJECT_DIR/build/package-root/DEBIAN/control")
 RELEASE=${RPM_RELEASE:-1}
 
 # Limit substitutions to RPM version/release characters. Debian epochs or
@@ -24,7 +24,7 @@ case "$RELEASE" in
     ''|*[!0-9]*|0) echo "RPM_RELEASE must be a positive integer." >&2; exit 1 ;;
 esac
 
-OUTPUT_DIR=${1:-"$PROJECT_DIR/dist"}
+OUTPUT_DIR=${1:-"$PROJECT_DIR/build/output"}
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR=$(CDPATH= cd -- "$OUTPUT_DIR" && pwd)
 BUILD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/penterep-rpmbuild.XXXXXX")
@@ -41,7 +41,7 @@ done
 
 SOURCE_DIR="$BUILD_DIR/source/penterep-tools-$VERSION"
 mkdir -p "$SOURCE_DIR"
-cp -a "$PROJECT_DIR/package-root" "$SOURCE_DIR/"
+cp -a "$PROJECT_DIR/build/package-root" "$SOURCE_DIR/"
 cp "$PROJECT_DIR/README.md" "$PROJECT_DIR/CHANGELOG.md" "$PROJECT_DIR/LICENSE" "$SOURCE_DIR/"
 cp -a "$PROJECT_DIR/docs" "$SOURCE_DIR/"
 tar --sort=name --owner=0 --group=0 --numeric-owner \
@@ -49,11 +49,11 @@ tar --sort=name --owner=0 --group=0 --numeric-owner \
     -C "$BUILD_DIR/source" "penterep-tools-$VERSION"
 
 # Reuse the current DEB lifecycle implementation without changing DEB files.
-cp "$PROJECT_DIR/package-root/DEBIAN/postinst" "$BUILD_DIR/SOURCES/package-postinst.sh"
-cat "$PROJECT_DIR/rpm/postun-prefix.sh" \
-    "$PROJECT_DIR/package-root/DEBIAN/postrm" > "$BUILD_DIR/SOURCES/package-postun.sh"
+cp "$PROJECT_DIR/build/package-root/DEBIAN/postinst" "$BUILD_DIR/SOURCES/package-postinst.sh"
+cat "$PROJECT_DIR/build/rpm/postun-prefix.sh" \
+    "$PROJECT_DIR/build/package-root/DEBIAN/postrm" > "$BUILD_DIR/SOURCES/package-postun.sh"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@RELEASE@/$RELEASE/g" \
-    "$PROJECT_DIR/rpm/penterep-tools.spec.in" > "$BUILD_DIR/SPECS/penterep-tools.spec"
+    "$PROJECT_DIR/build/rpm/penterep-tools.spec.in" > "$BUILD_DIR/SPECS/penterep-tools.spec"
 
 rpmbuild -ba --define "_topdir $BUILD_DIR" --define '_rpmformat 4' \
     "$BUILD_DIR/SPECS/penterep-tools.spec"
