@@ -13,7 +13,7 @@ command -v rpmbuild >/dev/null 2>&1 || {
 
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 VERSION=$(sed -n 's/^Version: //p' "$PROJECT_DIR/build/package-root/DEBIAN/control")
-RELEASE=${RPM_RELEASE:-1}
+RELEASE=${RPM_RELEASE:-2}
 
 # Limit substitutions to RPM version/release characters. Debian epochs or
 # revisions need an explicit versioning decision instead of a silent rewrite.

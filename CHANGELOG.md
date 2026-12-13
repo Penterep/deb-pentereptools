@@ -4,6 +4,11 @@
 
 ### Packaging and documentation
 
+- Use the default system `/usr/bin/python3` for RPM environments instead of
+  requiring Python 3.11. Incremented the RPM packaging release to 2 so existing
+  installs can upgrade; existing virtual environments are preserved. Reject an
+  incompatible default Python below 3.10 without installing a parallel version.
+
 - Added `build/build-deb.sh` with version detection, root-owned archive
   contents, configurable output directory and cleanup on build failure.
 
@@ -24,7 +29,7 @@
   from the system identity, with early prerequisite checks and temporary-file
   cleanup on errors. Added isolated installer routing and failure checks.
 
-- Added a shared-source noarch RPM build and source RPM with Python 3.11,
+- Added a shared-source noarch RPM build and source RPM using the system Python,
   upgrade-safe cleanup, container lifecycle tests and RPM documentation.
 - Moved the existing DEB 0.3 and binary RPM into `packages/`, with source RPMs
   in `packages/source/` for git publication. Updated the bootstrap download path

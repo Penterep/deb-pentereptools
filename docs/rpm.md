@@ -18,14 +18,14 @@ From the repository root:
 The script reads the version from `build/package-root/DEBIAN/control`. For version 0.3,
 it produces these unsigned artifacts in `build/output/`:
 
-- `penterep-tools-0.3-1.noarch.rpm`
-- `penterep-tools-0.3-1.src.rpm`
+- `penterep-tools-0.3-2.noarch.rpm`
+- `penterep-tools-0.3-2.src.rpm`
 
 An optional argument selects another output directory. Set `RPM_RELEASE` to a
 higher positive integer for RPM-only revisions of the same upstream version:
 
 ```bash
-RPM_RELEASE=2 ./build/build-rpm.sh ./build/output/upgrade
+RPM_RELEASE=3 ./build/build-rpm.sh ./build/output/upgrade
 ```
 
 The source RPM contains a rendered spec and all source inputs; rebuilding it
@@ -42,14 +42,14 @@ into their respective directories:
 
 ```bash
 mkdir -p packages/source
-cp build/output/penterep-tools-0.3-1.noarch.rpm packages/penterep-tools-0.3.rpm
-cp build/output/penterep-tools-0.3-1.src.rpm packages/source/penterep-tools-0.3.src.rpm
+cp build/output/penterep-tools-0.3-2.noarch.rpm packages/penterep-tools-0.3.rpm
+cp build/output/penterep-tools-0.3-2.src.rpm packages/source/penterep-tools-0.3.src.rpm
 ```
 
 Local build filenames retain RPM's version, release and architecture fields.
 Published filenames use `penterep-tools-<version>.rpm` to match the DEB naming
 pattern; the source archive uses `source/penterep-tools-<version>.src.rpm`.
-Renaming does not change metadata: version `0.3`, packaging release `1` and
+Renaming does not change metadata: version `0.3`, packaging release `2` and
 architecture `noarch` remain inside the RPM.
 
 Use the actual version/release filenames for a new build. Commit the selected
@@ -62,20 +62,33 @@ inside existing artifacts.
 ## Runtime dependencies and portability
 
 The artifact is `noarch`: it contains shell/Python scripts and desktop resources,
-not compiled applications. It uses `/usr/bin/python3.11` to create the environment.
-Only the packaged RPM copy of `ptvenv` gets that shebang; the DEB keeps
-`/usr/bin/python3`.
+not compiled applications. Both DEB and RPM use the same `ptvenv` helper with
+`#!/usr/bin/python3`, so new environments use the distribution default Python.
+The RPM requires `/usr/bin/python3` from a package providing Python ABI 3.10 or
+newer. The requirements are bound to the same provider with RPM's `with` operator,
+so a parallel interpreter cannot satisfy an outdated default. See the
+[RPM dependency documentation](https://rpm.org/docs/latest/manual/boolean_dependencies).
 
-Depending on a common interpreter path lets the distribution select its package:
-Fedora/Rocky use `python3.11`, while openSUSE uses `python311-base`. Their Python
-runtime supplies `venv`, `ensurepip` and bootstrap pip wheels. The RPM also
-requires Bash, coreutils, grep, CA certificates and sudo. Applications installed
-later by pip may have additional native dependencies of their own.
+The interpreter's distribution packages must provide `venv`, `ensurepip` and
+bootstrap pip wheels. Current `ptlibs` fails under Python 3.9, so systems such
+as stock Rocky Linux 9 are rejected before installation. The RPM also requires Bash, coreutils, grep, CA certificates
+and sudo. Applications installed later by pip can have their own Python-version
+and native-library requirements; the package does not work around incompatibility
+by installing another interpreter.
 
-This targets distributions whose enabled repositories provide that Python 3.11
-runtime. A `noarch` label does not promise compatibility with every historical
-RPM distribution. The build uses RPM format 4 and gzip payloads for compatibility
-with older RPM readers. It does not replace the system's default Python.
+The build uses RPM format 4 and gzip payloads for compatibility with older RPM
+readers. The default RPM packaging release is now `2`, so package managers can
+upgrade the earlier release that required Python 3.11. The application version
+and published filename remain `0.3` and `penterep-tools-0.3.rpm`.
+
+### Existing environments
+
+An RPM update preserves an existing environment and its installed tools. It does
+not change the Python interpreter used to create that environment. In particular,
+a venv created by the original RPM will still use Python 3.11 after the package
+update. Recreating it with the system default is a separate migration: preserve
+installed-tool information and configuration first. Do not remove Python 3.11
+while that environment or another application still uses it.
 
 ## Installation
 
@@ -131,10 +144,10 @@ sudo rpm -Uvh --replacepkgs ./packages/penterep-tools-0.3.rpm
 Inspect the package and embedded scriptlets before a release:
 
 ```bash
-rpm -qpi build/output/penterep-tools-0.3-1.noarch.rpm
-rpm -qpl build/output/penterep-tools-0.3-1.noarch.rpm
-rpm -qpR build/output/penterep-tools-0.3-1.noarch.rpm
-rpm -qp --scripts build/output/penterep-tools-0.3-1.noarch.rpm
+rpm -qpi build/output/penterep-tools-0.3-2.noarch.rpm
+rpm -qpl build/output/penterep-tools-0.3-2.noarch.rpm
+rpm -qpR build/output/penterep-tools-0.3-2.noarch.rpm
+rpm -qp --scripts build/output/penterep-tools-0.3-2.noarch.rpm
 ```
 
 `tests/rpm-smoke.sh` installs real artifacts, upgrades to a higher release,
@@ -143,33 +156,38 @@ checks preservation of runtime state on upgrades and of unrelated files and home
 configuration on removal. It creates a harmless local command fixture; it does
 not run a scanning tool. The test refuses to run outside a container.
 
-Build releases 1 and 2 as shown above, then run in disposable containers with
+Build releases 2 and 3 as shown above, then run in disposable containers with
 network access. For example, from the repository root:
 
 ```bash
 podman run --rm -v "$PWD:/src:ro,Z" docker.io/library/fedora:43 \
     /bin/bash /src/tests/rpm-smoke.sh \
-    /src/build/output/penterep-tools-0.3-1.noarch.rpm \
-    /src/build/output/upgrade/penterep-tools-0.3-2.noarch.rpm
+    /src/build/output/penterep-tools-0.3-2.noarch.rpm \
+    /src/build/output/upgrade/penterep-tools-0.3-3.noarch.rpm
 ```
 
-The same test accepts `docker.io/library/rockylinux:9` and
+The same lifecycle test accepts
 `registry.opensuse.org/opensuse/tumbleweed:latest`; it selects dnf or zypper.
+`tests/rpm-reject-old-python.sh` verifies that Rocky Linux 9 is rejected before
+installation rather than fetching a parallel interpreter.
 It accepts unsigned local artifacts for testing. These container checks cover
 package lifecycle and dependency resolution, not interactive desktop rendering
 or every Penterep tool on every architecture.
 
-The initial RPM implementation passed this lifecycle test on 2026-12-13 using
-the same x86_64-hosted noarch artifact on all three images:
+The system-Python RPM is checked using the same noarch artifact across the
+container images below. The test also verifies that the venv interpreter matches
+`/usr/bin/python3` and that no version-specific Python dependency is declared:
 
 | Container image | Result |
 | --- | --- |
 | `docker.io/library/fedora:43` | Passed |
-| `docker.io/library/rockylinux:9` | Passed |
+| `docker.io/library/rockylinux:9` | Rejected before installation: default Python 3.9 |
 | `registry.opensuse.org/opensuse/tumbleweed:latest` | Passed |
 
 The tests resolved dependencies through each distribution's package manager and
-installed the published `ptmanager` through pip. RHEL, AlmaLinux, openSUSE Leap
+installed the published `ptmanager` through pip on supported systems. A separate
+temporary venv using the host's default Python 3.15 also passed ptmanager startup
+and `pip check`; this was not a full package lifecycle test. RHEL, AlmaLinux, openSUSE Leap
 and non-x86_64 hosts have not been independently tested here.
 
 The packaging repository is licensed under GPL version 3 only (`GPL-3.0-only`).

@@ -27,6 +27,18 @@ else
     exit 1
 fi
 
+# A fresh environment must use the distribution default, not a parallel Python.
+test "$(head -n 1 /usr/lib/penterep-tools/ptvenv)" = '#!/usr/bin/python3'
+SYSTEM_PYTHON=$(/usr/bin/python3 -c 'import os,sys; print(os.path.realpath(sys.executable))')
+VENV_PYTHON=$("$VENV/bin/python" -c 'import os,sys; print(os.path.realpath(sys._base_executable))')
+test "$VENV_PYTHON" = "$SYSTEM_PYTHON"
+rpm -q --requires penterep-tools | grep -Fx /usr/bin/python3
+if rpm -q --requires penterep-tools | grep -Eq '^/usr/bin/python3\.[0-9]'; then
+    echo "Unexpected version-specific Python dependency" >&2
+    exit 1
+fi
+/usr/bin/python3 --version
+
 # A successful package-manager exit alone does not prove that RPM post ran OK.
 test -x /usr/bin/ptmanager
 /usr/bin/ptmanager --help >/dev/null

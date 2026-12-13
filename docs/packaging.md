@@ -20,9 +20,10 @@ archive from `packages/` on GitHub, and invokes the native package manager:
 | openSUSE / SUSE and derivatives | RPM | `zypper` |
 
 Unknown systems or a missing package manager cause an error before downloading.
-This does not guarantee support for every distribution version: RPM systems
-need repositories providing Python 3.11; see [RPM packaging](rpm.md) for
-dependencies and tested systems. Package configuration also needs network access
+Both formats use the distribution default `/usr/bin/python3`. That interpreter
+must support `venv`, `ensurepip` and the Python packages being installed. The
+RPM requires a default Python of at least 3.10; see
+[RPM packaging](rpm.md) for dependencies and tested systems. Package configuration also needs network access
 to install or upgrade `ptmanager` and retrieve the tool list. The RPM is currently
 unsigned; the zypper invocation permits that local RPM while retaining repository
 signature checks.
