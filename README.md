@@ -1,28 +1,34 @@
-# Installation
+# Penterep Tools
+
+Install Penterep Tools on Debian/Ubuntu, Fedora/RHEL or openSUSE/SUSE systems.
+
+## Install
+
+With `curl` installed and an internet connection, run:
 
 ```bash
 curl -fsSL https://github.com/Penterep/deb-pentereptools/raw/main/scripts/install.sh | sudo sh
 ```
 
-## Development
+The installer automatically selects the DEB or RPM package for your system.
 
-### Build
+## Use
 
-Update the `Version` field in `package-root/DEBIAN/control`, then run:
-
-```bash
-version=$(sed -n 's/^Version: //p' package-root/DEBIAN/control) && dpkg-deb --build --root-owner-group package-root "penterep-tools_${version}_all.deb"
-```
-
-### Deprecated code
-
-`LEGACY_0_2_MIGRATION` is the currently documented deprecated code. It supports
-direct upgrades from version 0.2 and may be removed once versions older than
-0.3 are no longer supported:
+List available tools:
 
 ```bash
-grep -RIn 'LEGACY_0_2_MIGRATION' package-root
+ptmanager --tools-list
 ```
 
-Review the marked sections together and retest installation, upgrade, removal,
-and purge after deleting them.
+Install all available tools:
+
+```bash
+ptmanager --tools-install
+```
+
+## Documentation
+
+- [Package behavior, DEB builds and maintenance](docs/packaging.md)
+- [RPM requirements, builds and tested systems](docs/rpm.md)
+
+Licensed under [GPL-3.0-only](LICENSE).

@@ -1,13 +1,15 @@
 #!/bin/bash
 set -e
 
+# Before unpacking: display progress and protect state for the 0.2 migration.
+
 C='\033[38;5;214m'
 NC='\033[0m' # (color reset)
 
 APP_DIR="/opt/penterep-tools"
 UPGRADE_BACKUP_DIR="/opt/.penterep-tools-upgrade"
 
-# Výpis loga
+# Display installation progress.
 echo "
  ____            _                        _____           _
 |  _ \ ___ _ __ | |_ ___ _ __ ___ _ __   |_   _|__   ___ | |___

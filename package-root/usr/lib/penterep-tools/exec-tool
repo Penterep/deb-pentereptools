@@ -1,5 +1,7 @@
 #!/bin/sh
 
+# Desktop entry helper: run the selected command, then keep a shell open.
+
 tool="$1"
 shift
 

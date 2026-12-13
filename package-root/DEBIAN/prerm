@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+# Before removal: display progress only. postrm owns generated-file cleanup.
+
 C='\033[38;5;214m'
 NC='\033[0m' # (color reset)
 

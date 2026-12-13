@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Path to the virtual environment managed by the penterep-tools package.
+# Administration entry point: open a privileged shell in the shared environment.
+# Generated tool launchers run directly and do not require this shell.
 VENV_DIR="/opt/penterep-tools/penterep-tools"
 
 if [ "$EUID" -ne 0 ]; then

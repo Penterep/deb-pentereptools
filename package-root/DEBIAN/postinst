@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+# Configure the shared runtime and expose its installed tools to the system.
+
 # Color definitions
 RED='\033[0;31m'
 ORANGE='\033[38;5;214m'
@@ -12,6 +14,7 @@ PT_VENV_SCRIPT="/usr/lib/penterep-tools/ptvenv"
 VENV_ACTIVATE="/opt/penterep-tools/penterep-tools/bin/activate"
 REGISTER_TOOLS_SCRIPT="/usr/lib/penterep-tools/register-tools"
 
+# Step 1: restore state protected before the legacy upgrade.
 # LEGACY_0_2_MIGRATION: BEGIN
 # preinst hides APP_DIR only for the first upgrade from the legacy 0.2
 # package.  Restore it before touching the venv or regenerating launchers.
@@ -31,18 +34,7 @@ rm -f "$APP_DIR/helpers/ptvenv"
 rmdir --ignore-fail-on-non-empty "$APP_DIR/helpers" 2>/dev/null || true
 # LEGACY_0_2_MIGRATION: END
 
-# Get the full Python version
-FULL_PYTHON_VERSION=$(python3 --version | awk '{print $2}')
-
-# Extract the major and minor version
-if [[ "$FULL_PYTHON_VERSION" =~ ^[0-9]+\.[0-9]+ ]]; then
-    PYTHON_VERSION=$(echo "$FULL_PYTHON_VERSION" | cut -d. -f1,2)
-else
-    echo -e "${RED}[!] Failed to determine Python version.${NC}"
-    exit 1
-fi
-
-# Run the script for creating the virtual environment
+# Step 2: create a missing virtual environment; reuse an existing directory.
 if [ -x "$PT_VENV_SCRIPT" ]; then
     echo -e "${NC}[+] Running script for creating venv:${NC} $PT_VENV_SCRIPT"
     "$PT_VENV_SCRIPT"
@@ -52,7 +44,7 @@ else
     exit 1
 fi
 
-# Activate the virtual environment
+# Step 3: activate the environment and install/upgrade ptmanager.
 echo -e "${NC}[+] Activating virtual environment...${NC}"
 if [ -f "$VENV_ACTIVATE" ]; then
     source "$VENV_ACTIVATE"
@@ -60,15 +52,13 @@ if [ -f "$VENV_ACTIVATE" ]; then
     # Upgrade ptmanager because DEB upgrades preserve the existing virtual
     # environment and must not leave an older installed release in place.
     echo -e "${NC}[+] Installing ptmanager...${NC}"
-    pip install --quiet --upgrade ptmanager || { echo -e "${RED}Installation failed.${NC}"; exit 1; }
+    "$APP_DIR/penterep-tools/bin/python" -m pip install --quiet --upgrade ptmanager || { echo -e "${RED}Installation failed.${NC}"; exit 1; }
 else
     echo -e "${RED}[!] The file to activate the virtual environment was not found.${NC}"
     exit 1
 fi
 
-
-# Call register-tools to register ptmanager and other tools
-#echo -e "${NC}[+] Registering tools...${NC}"
+# Step 4: generate command launchers and desktop entries for installed tools.
 "$REGISTER_TOOLS_SCRIPT" || { echo -e "${RED}[!] Registration of tools failed.${NC}"; exit 1; }
 
 echo -e "${ORANGE}[+] Installation successful ${NC}"

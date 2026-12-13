@@ -1,0 +1,73 @@
+# Rendered by scripts/build-rpm.sh; version comes from DEBIAN/control.
+Name:           penterep-tools
+Version:        @VERSION@
+Release:        @RELEASE@
+Summary:        Penterep Script Management Tool
+License:        GPL-3.0-only
+URL:            https://www.penterep.com/
+BuildArch:      noarch
+
+Source0:        %{name}-%{version}.tar.gz
+Source1:        package-postinst.sh
+Source2:        package-postun.sh
+
+# Use the same interpreter path across distributions. Its package supplies
+# venv/ensurepip and the pip wheels; no distribution-specific pip name is needed.
+Requires:       /usr/bin/python3.11
+Requires:       bash
+Requires:       coreutils
+Requires:       grep
+Requires:       ca-certificates
+Requires:       sudo
+Requires(post): /usr/bin/python3.11
+Requires(post): coreutils
+Requires(post): grep
+Requires(post): ca-certificates
+Requires(postun): coreutils
+Requires(postun): grep
+
+# Keep the payload readable by older RPM implementations, including EL 9.
+%global _binary_payload w9.gzdio
+%global _source_payload w9.gzdio
+%global debug_package %{nil}
+
+%description
+System integration for Penterep tools, with a shared Python virtual environment,
+ptmanager, command launchers and desktop menu entries. Installation downloads
+ptmanager from the configured Python package index and requires network access.
+
+%prep
+%setup -q
+
+%build
+# The package contains shell/Python helpers and desktop resources only.
+
+%install
+mkdir -p "%{buildroot}"
+cp -a package-root/usr package-root/etc "%{buildroot}/"
+# Only the RPM copy uses the portable, versioned interpreter dependency.
+sed -i '1s|^#!/usr/bin/python3$|#!/usr/bin/python3.11|' \
+    "%{buildroot}/usr/lib/penterep-tools/ptvenv"
+
+# Embed shared lifecycle code in the RPM. postun cannot call an installed
+# helper because package-owned files have already been removed at that point.
+%post -p /bin/bash -f %{SOURCE1}
+
+%postun -p /bin/bash -f %{SOURCE2}
+
+%files
+%defattr(-,root,root,-)
+%license LICENSE
+%doc README.md CHANGELOG.md docs
+/usr/bin/penterep-tools
+%dir /usr/lib/penterep-tools
+/usr/lib/penterep-tools/ptvenv
+/usr/lib/penterep-tools/register-tools
+/usr/lib/penterep-tools/exec-tool
+%config(noreplace) /etc/xdg/menus/applications-merged/penterep-tools.menu
+/usr/share/desktop-directories/penterep-tools.directory
+/usr/share/icons/hicolor/scalable/apps/penterep-tools.svg
+
+%changelog
+* Sun Dec 13 2026 Penterep <info@penterep.com> - @VERSION@-@RELEASE@
+- Add a portable noarch RPM using the shared package helpers and lifecycle.

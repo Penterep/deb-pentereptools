@@ -1,6 +1,9 @@
 #!/bin/bash
 set -e
 
+# Preserve runtime state during upgrades; clean up only for uninstall actions.
+# This script does not invoke tool uninstall hooks or modify home directories.
+
 APP_DIR="/opt/penterep-tools"
 UPGRADE_BACKUP_DIR="/opt/.penterep-tools-upgrade"
 LOG_DIR="$APP_DIR/scripts"
@@ -69,6 +72,7 @@ remove_recorded_launchers() {
     done
 }
 
+# Dispatch by dpkg action: upgrade is not an uninstall.
 case "${1:-}" in
     upgrade)
         # dpkg calls the old package's postrm during every upgrade.  Never
